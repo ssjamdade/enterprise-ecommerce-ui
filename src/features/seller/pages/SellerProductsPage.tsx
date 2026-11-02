@@ -2,7 +2,13 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../../../components/layout/Navbar";
 import Footer from "../../../components/layout/Footer";
-import { getMyProducts, createProduct, uploadProductImages } from "../../products/api/productApi";
+import {
+  getMyProducts,
+  createProduct,
+  updateProduct,
+  deleteProduct,
+  uploadProductImages,
+} from "../../products/api/productApi";
 import { getCategories, createCategory } from "../../categories/api/categoryApi";
 import { checkSellerStatus, getMyKyc } from "../api/sellerKycApi";
 import type { Product, CreateProductInput } from "../../products/types/product";
@@ -17,6 +23,9 @@ import {
   CheckIcon,
   AlertCircleIcon,
   SparklesIcon,
+  EditIcon,
+  TrashIcon,
+  EyeIcon,
 } from "../../../components/common/Icons";
 
 export default function SellerProductsPage() {
@@ -26,8 +35,10 @@ export default function SellerProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
 
-  // Add Product Modal
+  // Add / Edit Product Modal
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deletingProductId, setDeletingProductId] = useState<number | null>(null);
   const [submittingProduct, setSubmittingProduct] = useState(false);
   const [productForm, setProductForm] = useState<CreateProductInput>({
     name: "",
@@ -112,7 +123,56 @@ export default function SellerProductsPage() {
     }
   };
 
-  const handleCreateProduct = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingProduct(null);
+    setProductForm({
+      name: "",
+      description: "",
+      sku: "",
+      price: 0,
+      quantity: 1,
+      categoryId: categories[0]?.id || 0,
+      active: true,
+    });
+    setSelectedImages([]);
+    setModalError(null);
+    setModalOpen(true);
+  };
+
+  const openEditModal = (p: Product) => {
+    setEditingProduct(p);
+    setProductForm({
+      name: p.name,
+      description: p.description || "",
+      sku: p.sku,
+      price: p.price,
+      quantity: p.quantity,
+      categoryId: p.categoryId,
+      active: p.active,
+    });
+    setSelectedImages([]);
+    setModalError(null);
+    setModalOpen(true);
+  };
+
+  const handleDeleteProduct = async (p: Product) => {
+    if (!window.confirm(`Are you sure you want to delete product "${p.name}"? This action cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      setDeletingProductId(p.id);
+      await deleteProduct(p.id);
+      setProducts((prev) => prev.filter((item) => item.id !== p.id));
+      setActionSuccess(`Product "${p.name}" was successfully deleted.`);
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Failed to delete product.");
+    } finally {
+      setDeletingProductId(null);
+    }
+  };
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError(null);
 
@@ -131,36 +191,61 @@ export default function SellerProductsPage() {
 
     try {
       setSubmittingProduct(true);
-      const newProduct = await createProduct({
-        ...productForm,
-        price: Number(productForm.price),
-        quantity: Number(productForm.quantity),
-      });
 
-      // Upload images if any selected
-      if (selectedImages.length > 0) {
-        await uploadProductImages(newProduct.id, selectedImages);
+      if (editingProduct) {
+        // UPDATE EXISTING PRODUCT
+        const updated = await updateProduct(editingProduct.id, {
+          ...productForm,
+          price: Number(productForm.price),
+          quantity: Number(productForm.quantity),
+        });
+
+        // Upload images if any selected
+        if (selectedImages.length > 0) {
+          await uploadProductImages(updated.id, selectedImages);
+        }
+
+        setActionSuccess(`Product "${updated.name}" updated successfully!`);
+        setModalOpen(false);
+        setEditingProduct(null);
+        setSelectedImages([]);
+
+        // Reload products
+        const prodRes = await getMyProducts(0, 50);
+        setProducts(prodRes.content || []);
+      } else {
+        // CREATE NEW PRODUCT
+        const newProduct = await createProduct({
+          ...productForm,
+          price: Number(productForm.price),
+          quantity: Number(productForm.quantity),
+        });
+
+        // Upload images if any selected
+        if (selectedImages.length > 0) {
+          await uploadProductImages(newProduct.id, selectedImages);
+        }
+
+        setActionSuccess(`Product "${newProduct.name}" listed successfully!`);
+        setModalOpen(false);
+        setSelectedImages([]);
+        setProductForm({
+          name: "",
+          description: "",
+          sku: "",
+          price: 0,
+          quantity: 1,
+          categoryId: categories[0]?.id || 0,
+          active: true,
+        });
+
+        // Reload products
+        const prodRes = await getMyProducts(0, 50);
+        setProducts(prodRes.content || []);
       }
-
-      setActionSuccess(`Product "${newProduct.name}" listed successfully!`);
-      setModalOpen(false);
-      setSelectedImages([]);
-      setProductForm({
-        name: "",
-        description: "",
-        sku: "",
-        price: 0,
-        quantity: 1,
-        categoryId: categories[0]?.id || 0,
-        active: true,
-      });
-
-      // Reload products
-      const prodRes = await getMyProducts(0, 50);
-      setProducts(prodRes.content || []);
     } catch (err: any) {
       setModalError(
-        err.response?.data?.message || "Failed to create product. Check if SKU is unique."
+        err.response?.data?.message || (editingProduct ? "Failed to update product." : "Failed to create product. Check if SKU is unique.")
       );
     } finally {
       setSubmittingProduct(false);
@@ -254,8 +339,8 @@ export default function SellerProductsPage() {
           </div>
 
           <button
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/25 hover:bg-indigo-700 transition self-start sm:self-auto"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/25 hover:bg-indigo-700 transition self-start sm:self-auto cursor-pointer"
           >
             <ShoppingBagIcon className="w-4 h-4" />
             <span>+ List New Product</span>
@@ -265,7 +350,7 @@ export default function SellerProductsPage() {
         {actionSuccess && (
           <div className="mb-6 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-semibold text-emerald-800 flex items-center justify-between shadow-sm">
             <span>{actionSuccess}</span>
-            <button onClick={() => setActionSuccess(null)} className="text-emerald-600 hover:text-emerald-900">
+            <button onClick={() => setActionSuccess(null)} className="text-emerald-600 hover:text-emerald-900 cursor-pointer">
               <CloseIcon className="w-4 h-4" />
             </button>
           </div>
@@ -289,7 +374,15 @@ export default function SellerProductsPage() {
             <div className="py-16 text-center text-slate-400">
               <ShoppingBagIcon className="w-10 h-10 mx-auto mb-3 text-slate-300" />
               <p className="text-sm font-semibold text-slate-600">No products listed yet.</p>
-              <p className="mt-1 text-xs text-slate-400">Click "+ List New Product" to add your first item.</p>
+              <p className="mt-1 text-xs text-slate-400">
+                <button
+                  type="button"
+                  onClick={openCreateModal}
+                  className="font-bold text-indigo-600 hover:underline cursor-pointer"
+                >
+                  Click here to list your first item
+                </button>
+              </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -302,7 +395,7 @@ export default function SellerProductsPage() {
                     <th className="py-3 px-4">Price</th>
                     <th className="py-3 px-4">Inventory</th>
                     <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Action</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
@@ -337,12 +430,36 @@ export default function SellerProductsPage() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <Link
-                          to={`/products/${p.id}`}
-                          className="font-semibold text-indigo-600 hover:text-indigo-800"
-                        >
-                          View Details
-                        </Link>
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          <Link
+                            to={`/products/${p.id}`}
+                            title="View Public Marketplace Page"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                          >
+                            <EyeIcon className="w-4 h-4" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(p)}
+                            title="Edit Product"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
+                          >
+                            <EditIcon className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteProduct(p)}
+                            disabled={deletingProductId === p.id}
+                            title="Delete Product"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                          >
+                            {deletingProductId === p.id ? (
+                              <div className="w-4 h-4 border-2 border-rose-500 border-t-transparent rounded-full animate-spin" />
+                            ) : (
+                              <TrashIcon className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -358,10 +475,20 @@ export default function SellerProductsPage() {
             <div className="w-full max-w-xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl border border-slate-100 my-8">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
                 <div>
-                  <h3 className="font-bold text-lg text-slate-900">List New Product</h3>
-                  <p className="text-xs text-slate-400">Add inventory to your verified store</p>
+                  <h3 className="font-bold text-lg text-slate-900">
+                    {editingProduct ? `Edit Product: ${editingProduct.name}` : "List New Product"}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    {editingProduct
+                      ? "Update product specifications, price, inventory, and visibility"
+                      : "Add inventory to your verified store"}
+                  </p>
                 </div>
-                <button onClick={() => setModalOpen(false)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+                >
                   <CloseIcon className="w-4 h-4" />
                 </button>
               </div>
@@ -372,7 +499,7 @@ export default function SellerProductsPage() {
                 </div>
               )}
 
-              <form onSubmit={handleCreateProduct} className="space-y-4 text-xs">
+              <form onSubmit={handleSaveProduct} className="space-y-4 text-xs">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Product Title *</label>
                   <input
@@ -387,14 +514,19 @@ export default function SellerProductsPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">SKU (Unique Item Code) *</label>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      SKU (Unique Item Code) * {editingProduct && <span className="text-[10px] text-slate-400 font-normal">(Locked)</span>}
+                    </label>
                     <input
                       type="text"
                       required
+                      disabled={!!editingProduct}
                       placeholder="e.g. WH-1000XM5-BLK"
                       value={productForm.sku}
                       onChange={(e) => setProductForm({ ...productForm, sku: e.target.value.toUpperCase() })}
-                      className="w-full rounded-xl border border-slate-200 p-2.5 text-sm uppercase font-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
+                      className={`w-full rounded-xl border border-slate-200 p-2.5 text-sm uppercase font-mono focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none ${
+                        editingProduct ? "bg-slate-100 text-slate-500 cursor-not-allowed" : "bg-white"
+                      }`}
                     />
                   </div>
 
@@ -604,16 +736,18 @@ export default function SellerProductsPage() {
                   <button
                     type="button"
                     onClick={() => setModalOpen(false)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl border border-slate-200 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submittingProduct}
-                    className="rounded-xl bg-indigo-600 px-5 py-2 font-bold text-white hover:bg-indigo-700 transition disabled:opacity-50"
+                    className="rounded-xl bg-indigo-600 px-5 py-2 font-bold text-white hover:bg-indigo-700 transition disabled:opacity-50 cursor-pointer"
                   >
-                    {submittingProduct ? "Listing..." : "Confirm & List Product"}
+                    {submittingProduct
+                      ? (editingProduct ? "Saving Changes..." : "Listing...")
+                      : (editingProduct ? "Save Changes" : "Confirm & List Product")}
                   </button>
                 </div>
               </form>

@@ -61,6 +61,24 @@ export const createProduct = async (
 };
 
 /**
+ * Update an existing product (requires ROLE_SELLER / owner)
+ */
+export const updateProduct = async (
+  id: number,
+  input: CreateProductInput
+): Promise<Product> => {
+  const response = await api.put<ApiResponse<Product>>(`/products/${id}`, input);
+  return response.data.data;
+};
+
+/**
+ * Delete a product (requires ROLE_SELLER / owner)
+ */
+export const deleteProduct = async (id: number): Promise<void> => {
+  await api.delete<ApiResponse<void>>(`/products/${id}`);
+};
+
+/**
  * Upload product images
  */
 export const uploadProductImages = async (
