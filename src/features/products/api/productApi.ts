@@ -99,3 +99,17 @@ export const uploadProductImages = async (
   );
   return response.data.data;
 };
+
+/**
+ * Delete a specific product image
+ */
+export const deleteProductImage = async (imageId: number): Promise<void> => {
+  await api.delete<ApiResponse<void>>(`/products/images/${imageId}`);
+};
+
+/**
+ * Set a specific product image as primary
+ */
+export const setPrimaryProductImage = async (imageId: number): Promise<void> => {
+  await api.patch<ApiResponse<void>>(`/products/images/${imageId}/primary`);
+};

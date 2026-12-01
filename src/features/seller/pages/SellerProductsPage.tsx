@@ -8,6 +8,8 @@ import {
   updateProduct,
   deleteProduct,
   uploadProductImages,
+  deleteProductImage,
+  setPrimaryProductImage,
 } from "../../products/api/productApi";
 import { getCategories, createCategory } from "../../categories/api/categoryApi";
 import { checkSellerStatus, getMyKyc } from "../api/sellerKycApi";
@@ -50,6 +52,8 @@ export default function SellerProductsPage() {
     active: true,
   });
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [deletingImageId, setDeletingImageId] = useState<number | null>(null);
+  const [settingPrimaryImageId, setSettingPrimaryImageId] = useState<number | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
@@ -146,13 +150,75 @@ export default function SellerProductsPage() {
       description: p.description || "",
       sku: p.sku,
       price: p.price,
-      quantity: p.quantity,
+      quantity: p.quantity ?? 0,
       categoryId: p.categoryId,
       active: p.active,
     });
     setSelectedImages([]);
     setModalError(null);
     setModalOpen(true);
+  };
+
+  const handleDeleteProductImage = async (imageId: number) => {
+    if (!editingProduct) return;
+    if (!window.confirm("Delete this product image?")) return;
+
+    try {
+      setDeletingImageId(imageId);
+      setModalError(null);
+      await deleteProductImage(imageId);
+
+      const updatedDetails = (editingProduct.imageDetails || []).filter(
+        (img) => img.id !== imageId
+      );
+      if (updatedDetails.length > 0 && !updatedDetails.some((img) => img.primary)) {
+        updatedDetails[0] = { ...updatedDetails[0], primary: true };
+      }
+
+      const updatedProduct: Product = {
+        ...editingProduct,
+        imageDetails: updatedDetails,
+        images: updatedDetails.map((img) => img.imageUrl),
+      };
+
+      setEditingProduct(updatedProduct);
+      setProducts((prev) =>
+        prev.map((item) => (item.id === updatedProduct.id ? updatedProduct : item))
+      );
+    } catch (err: any) {
+      setModalError(err.response?.data?.message || "Failed to delete image.");
+    } finally {
+      setDeletingImageId(null);
+    }
+  };
+
+  const handleSetPrimaryImage = async (imageId: number) => {
+    if (!editingProduct) return;
+
+    try {
+      setSettingPrimaryImageId(imageId);
+      setModalError(null);
+      await setPrimaryProductImage(imageId);
+
+      const updatedDetails = (editingProduct.imageDetails || []).map((img) => ({
+        ...img,
+        primary: img.id === imageId,
+      }));
+
+      const updatedProduct: Product = {
+        ...editingProduct,
+        imageDetails: updatedDetails,
+      };
+
+      setEditingProduct(updatedProduct);
+      setProducts((prev) =>
+        prev.map((item) => (item.id === updatedProduct.id ? updatedProduct : item))
+      );
+    } catch (err: any) {
+      setModalError(err.response?.data?.message || "Failed to set primary image.");
+    } finally {
+      setSettingPrimaryImageId(null);
+    }
   };
 
   const handleDeleteProduct = async (p: Product) => {
@@ -670,10 +736,16 @@ export default function SellerProductsPage() {
                     <input
                       type="number"
                       required
-                      min="1"
+                      min="0"
                       placeholder="50"
-                      value={productForm.quantity || ""}
-                      onChange={(e) => setProductForm({ ...productForm, quantity: parseInt(e.target.value, 10) || 1 })}
+                      value={productForm.quantity ?? ""}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        setProductForm({
+                          ...productForm,
+                          quantity: Number.isNaN(val) ? 0 : Math.max(0, val),
+                        });
+                      }}
                       className="w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none"
                     />
                   </div>
@@ -713,23 +785,112 @@ export default function SellerProductsPage() {
                   </div>
                 </div>
 
+                {/* Existing Uploaded Images (Edit Mode) */}
+                {editingProduct && editingProduct.imageDetails && editingProduct.imageDetails.length > 0 && (
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-2">
+                      Existing Product Images ({editingProduct.imageDetails.length})
+                    </label>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                      {editingProduct.imageDetails.map((img) => (
+                        <div
+                          key={img.id}
+                          className={`group relative rounded-xl border overflow-hidden bg-slate-50 ${
+                            img.primary ? "border-indigo-500 ring-2 ring-indigo-500/20" : "border-slate-200"
+                          }`}
+                        >
+                          <img
+                            src={img.imageUrl}
+                            alt="Product"
+                            className="h-20 w-full object-cover"
+                          />
+                          {img.primary && (
+                            <span className="absolute top-1.5 left-1.5 rounded-md bg-indigo-600 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-xs">
+                              Primary
+                            </span>
+                          )}
+                          <div className="p-1.5 flex items-center justify-between gap-1 bg-white border-t border-slate-100">
+                            {!img.primary ? (
+                              <button
+                                type="button"
+                                onClick={() => handleSetPrimaryImage(img.id)}
+                                disabled={settingPrimaryImageId === img.id}
+                                className="text-[10px] font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer disabled:opacity-50"
+                              >
+                                {settingPrimaryImageId === img.id ? "..." : "Set Primary"}
+                              </button>
+                            ) : (
+                              <span className="text-[10px] font-semibold text-slate-400">Main</span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProductImage(img.id)}
+                              disabled={deletingImageId === img.id}
+                              title="Delete Image"
+                              className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                            >
+                              {deletingImageId === img.id ? (
+                                <div className="w-3.5 h-3.5 border-2 border-rose-500 border-t-transparent rounded-full animate-spin" />
+                              ) : (
+                                <TrashIcon className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Upload Product Photos</label>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    {editingProduct ? "Add More Product Photos" : "Upload Product Photos"}
+                  </label>
                   <label className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
                     <UploadIcon className="w-4 h-4 text-slate-500" />
-                    <span>Choose Images ({selectedImages.length} selected)</span>
+                    <span>Choose Multiple Images ({selectedImages.length} queued)</span>
                     <input
                       type="file"
                       multiple
                       accept="image/*"
                       className="hidden"
                       onChange={(e) => {
-                        if (e.target.files) {
-                          setSelectedImages(Array.from(e.target.files));
+                        if (e.target.files && e.target.files.length > 0) {
+                          const filesArray = Array.from(e.target.files);
+                          setSelectedImages((prev) => [...prev, ...filesArray]);
+                          e.target.value = "";
                         }
                       }}
                     />
                   </label>
+
+                  {selectedImages.length > 0 && (
+                    <div className="mt-3 grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                      {selectedImages.map((file, idx) => (
+                        <div
+                          key={`${file.name}-${idx}`}
+                          className="relative rounded-xl border border-slate-200 bg-slate-50 p-1.5"
+                        >
+                          <img
+                            src={URL.createObjectURL(file)}
+                            alt={file.name}
+                            className="h-16 w-full object-cover rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSelectedImages((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            title="Remove queued image"
+                            className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow-xs hover:bg-rose-700 cursor-pointer"
+                          >
+                            <CloseIcon className="w-3 h-3" />
+                          </button>
+                          <p className="mt-1 text-[10px] text-slate-500 truncate">{file.name}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-6 flex justify-end gap-3 pt-3 border-t border-slate-100">

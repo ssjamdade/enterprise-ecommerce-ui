@@ -1,3 +1,9 @@
+export interface ProductImageDetail {
+  id: number;
+  imageUrl: string;
+  primary: boolean;
+}
+
 export interface Product {
   id: number;
   name: string;
@@ -11,6 +17,7 @@ export interface Product {
   sellerId?: number;
   sellerName?: string;
   images: string[];
+  imageDetails?: ProductImageDetail[];
 }
 
 export interface ProductFilterParams {
