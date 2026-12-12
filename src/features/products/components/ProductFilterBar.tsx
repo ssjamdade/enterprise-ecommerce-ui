@@ -24,6 +24,7 @@ export default function ProductFilterBar({
     filter.categoryId !== undefined ||
     filter.minPrice !== undefined ||
     filter.maxPrice !== undefined ||
+    filter.minRating !== undefined ||
     sort !== "id,desc";
 
   return (
@@ -70,6 +71,7 @@ export default function ProductFilterBar({
             className="cursor-pointer rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs font-medium text-slate-800 shadow-sm transition hover:bg-slate-100 focus:border-indigo-600 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
           >
             <option value="id,desc">✨ Newest Arrivals</option>
+            <option value="averageRating,desc">⭐ Top Rated</option>
             <option value="price,asc">📉 Price: Low to High</option>
             <option value="price,desc">📈 Price: High to Low</option>
             <option value="name,asc">🔤 Name: A to Z</option>
@@ -162,6 +164,27 @@ export default function ProductFilterBar({
                 className="w-24 rounded-lg border border-slate-200 py-1.5 pl-6 pr-2 text-xs font-medium text-slate-800 placeholder-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/10"
               />
             </div>
+          </div>
+
+          {/* Minimum Rating Filter */}
+          <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400 mr-1">
+              Rating:
+            </span>
+            {[undefined, 4, 3].map((minVal) => (
+              <button
+                key={minVal ?? "all"}
+                type="button"
+                onClick={() => onFilterChange({ ...filter, minRating: minVal })}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  filter.minRating === minVal
+                    ? "bg-amber-500 text-white shadow-xs"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                {minVal ? `${minVal}★ & up` : "All"}
+              </button>
+            ))}
           </div>
         </div>
 

@@ -16,6 +16,8 @@ export interface Product {
   categoryName: string;
   sellerId?: number;
   sellerName?: string;
+  averageRating?: number;
+  reviewCount?: number;
   images: string[];
   imageDetails?: ProductImageDetail[];
 }
@@ -25,6 +27,7 @@ export interface ProductFilterParams {
   categoryId?: number;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
   active?: boolean;
 }
 

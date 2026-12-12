@@ -14,9 +14,8 @@ export default function ProductCard({ product }: ProductCardProps) {
 
   const inStock = product.quantity > 0;
 
-  // Fake rating based on product id for e-commerce realism
-  const rating = (4.2 + ((product.id * 3) % 8) / 10).toFixed(1);
-  const reviewCount = 18 + ((product.id * 17) % 85);
+  const reviewCount = product.reviewCount ?? 0;
+  const rating = Number(product.averageRating ?? 0).toFixed(1);
 
   return (
     <Link
@@ -65,11 +64,23 @@ export default function ProductCard({ product }: ProductCardProps) {
       <div className="flex flex-1 flex-col p-5">
         {/* Rating and Reviews */}
         <div className="mb-2 flex items-center gap-1.5">
-          <div className="flex items-center text-amber-400">
-            <StarIcon className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+          <div className="flex items-center">
+            <StarIcon
+              className={`w-3.5 h-3.5 ${
+                reviewCount > 0
+                  ? "fill-amber-400 text-amber-400"
+                  : "fill-slate-200 text-slate-200"
+              }`}
+            />
           </div>
-          <span className="text-xs font-bold text-slate-800">{rating}</span>
-          <span className="text-[11px] text-slate-400">({reviewCount})</span>
+          {reviewCount > 0 ? (
+            <>
+              <span className="text-xs font-bold text-slate-800">{rating}</span>
+              <span className="text-[11px] text-slate-400">({reviewCount})</span>
+            </>
+          ) : (
+            <span className="text-[11px] font-medium text-slate-400">No reviews yet</span>
+          )}
         </div>
 
         {/* Product Title */}

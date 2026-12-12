@@ -5,6 +5,7 @@ import Footer from "../../../components/layout/Footer";
 import { useProduct } from "../hooks/useProduct";
 import { useAddToCart } from "../../cart/hooks/useCart";
 import { useAuthStore } from "../../auth/store/authStore";
+import ProductReviewsSection from "../../reviews/components/ProductReviewsSection";
 import {
   ShoppingBagIcon,
   StarIcon,
@@ -216,15 +217,39 @@ export default function ProductDetailPage() {
               </h1>
 
               {/* Rating Preview */}
-              <div className="flex items-center gap-2">
-                <div className="flex items-center text-amber-400">
+              <a
+                href="#reviews-section"
+                className="inline-flex items-center gap-2 group"
+              >
+                <div className="flex items-center">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <StarIcon key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
+                    <StarIcon
+                      key={i}
+                      className={`w-4 h-4 ${
+                        (product.reviewCount ?? 0) > 0 &&
+                        i + 1 <= Math.round(Number(product.averageRating ?? 0))
+                          ? "fill-amber-400 text-amber-400"
+                          : "fill-slate-200 text-slate-200"
+                      }`}
+                    />
                   ))}
                 </div>
-                <span className="text-xs font-bold text-slate-700">4.9 / 5.0</span>
-                <span className="text-xs text-slate-400">• 128 Verified Reviews</span>
-              </div>
+                {(product.reviewCount ?? 0) > 0 ? (
+                  <>
+                    <span className="text-xs font-bold text-slate-700 group-hover:text-indigo-600 transition">
+                      {Number(product.averageRating ?? 0).toFixed(1)} / 5.0
+                    </span>
+                    <span className="text-xs text-slate-400 group-hover:text-indigo-500 transition">
+                      • {product.reviewCount} Verified{" "}
+                      {product.reviewCount === 1 ? "Review" : "Reviews"}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-medium text-slate-400 group-hover:text-indigo-500 transition">
+                    No verified reviews yet
+                  </span>
+                )}
+              </a>
 
               {/* Price Banner */}
               <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -358,6 +383,9 @@ export default function ProductDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* Verified Reviews & Ratings Section */}
+        <ProductReviewsSection productId={product.id} />
       </main>
 
       <Footer />
