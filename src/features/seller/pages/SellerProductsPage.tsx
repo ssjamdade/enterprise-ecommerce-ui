@@ -28,6 +28,7 @@ import {
   EditIcon,
   TrashIcon,
   EyeIcon,
+  TruckIcon,
 } from "../../../components/common/Icons";
 
 export default function SellerProductsPage() {
@@ -389,6 +390,24 @@ export default function SellerProductsPage() {
       <Navbar />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 w-full flex-1">
+        {/* Seller Portal Sub-Nav Tabs */}
+        <div className="mb-6 flex items-center gap-2 border-b border-slate-200 pb-3">
+          <Link
+            to="/seller/products"
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-indigo-600/30"
+          >
+            <ShoppingBagIcon className="w-4 h-4 text-indigo-200" />
+            <span>My Products</span>
+          </Link>
+          <Link
+            to="/seller/orders"
+            className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200/60 transition"
+          >
+            <TruckIcon className="w-4 h-4 text-slate-500" />
+            <span>Customer Orders</span>
+          </Link>
+        </div>
+
         {/* Header */}
         <div className="mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

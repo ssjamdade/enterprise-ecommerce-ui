@@ -11,6 +11,7 @@ export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
 export interface OrderItem {
   productId: number;
   productName: string;
+  sellerId?: number;
   price: number;
   quantity: number;
   subtotal: number;
@@ -30,9 +31,26 @@ export interface Order {
   shippingState: string;
   shippingPincode: string;
   shippingCountry: string;
+  trackingNumber?: string;
+  carrierName?: string;
+  cancellationReason?: string;
+  cancelledAt?: string;
+  shippedAt?: string;
+  deliveredAt?: string;
   createdAt?: string;
 }
 
 export interface CreateOrderRequest {
   addressId: number;
+}
+
+export interface CancelOrderRequest {
+  reason?: string;
+}
+
+export interface UpdateOrderStatusRequest {
+  status: OrderStatus;
+  trackingNumber?: string;
+  carrierName?: string;
+  reason?: string;
 }

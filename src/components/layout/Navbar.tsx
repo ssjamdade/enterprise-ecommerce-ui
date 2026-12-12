@@ -12,6 +12,7 @@ import {
   SparklesIcon,
   ShieldCheckIcon,
   BuildingIcon,
+  TruckIcon,
 } from "../common/Icons";
 
 export default function Navbar() {
@@ -225,6 +226,14 @@ useEffect(() => {
                         <BuildingIcon className="w-3.5 h-3.5 text-emerald-500" />
                         <span>Seller Dashboard</span>
                       </Link>
+                      <Link
+                        to="/seller/orders"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <TruckIcon className="w-3.5 h-3.5 text-indigo-500" />
+                        <span>Seller Orders</span>
+                      </Link>
                       {user.roles && (user.roles.includes("ROLE_ADMIN") || user.roles.includes("ADMIN")) && (
                         <>
                           <Link
@@ -242,6 +251,14 @@ useEffect(() => {
                           >
                             <SparklesIcon className="w-3.5 h-3.5 text-indigo-600" />
                             <span>Manage Categories</span>
+                          </Link>
+                          <Link
+                            to="/admin/orders"
+                            onClick={() => setUserDropdownOpen(false)}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50/70 hover:bg-sky-100 transition"
+                          >
+                            <TruckIcon className="w-3.5 h-3.5 text-sky-600" />
+                            <span>Platform Orders</span>
                           </Link>
                         </>
                       )}

@@ -11,8 +11,10 @@ import OrderConfirmationPage from "../features/orders/pages/OrderConfirmationPag
 import OrderHistoryPage from "../features/orders/pages/OrderHistoryPage";
 import SellerKycPage from "../features/seller/pages/SellerKycPage";
 import SellerProductsPage from "../features/seller/pages/SellerProductsPage";
+import SellerOrdersPage from "../features/seller/pages/SellerOrdersPage";
 import AdminKycReviewPage from "../features/seller/pages/AdminKycReviewPage";
 import AdminCategoriesPage from "../features/categories/pages/AdminCategoriesPage";
+import AdminOrdersPage from "../features/orders/pages/AdminOrdersPage";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./AdminRoute";
 import { useSessionWatcher } from "../features/auth/hooks/useSessionWatcher";
@@ -79,6 +81,14 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/seller/orders"
+          element={
+            <ProtectedRoute>
+              <SellerOrdersPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Admin Compliance & KYC Review Routes */}
         <Route
@@ -94,6 +104,14 @@ export default function AppRoutes() {
           element={
             <AdminRoute>
               <AdminCategoriesPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/orders"
+          element={
+            <AdminRoute>
+              <AdminOrdersPage />
             </AdminRoute>
           }
         />
