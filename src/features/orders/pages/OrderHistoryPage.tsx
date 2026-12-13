@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../../../components/layout/Navbar";
 import Footer from "../../../components/layout/Footer";
 import { useAuthStore } from "../../auth/store/authStore";
 import { useMyOrders, useCancelOrder } from "../hooks/useOrders";
 import OrderStatusStepper from "../components/OrderStatusStepper";
+import ReviewModal from "../../reviews/components/ReviewModal";
+import { getProductReviewSummary } from "../../reviews/api/reviewApi";
+import type { Review } from "../../reviews/types/review";
 import type { Order } from "../types/order";
 import {
   ShoppingBagIcon,
@@ -17,13 +20,49 @@ import {
 } from "../../../components/common/Icons";
 
 export default function OrderHistoryPage() {
-  const user = useAuthStore((state) => state.user);
+  const { user, actingRole, setActingRole } = useAuthStore();
   const { data: orders = [], isLoading } = useMyOrders();
   const cancelOrderMutation = useCancelOrder();
+
+  useEffect(() => {
+    if (actingRole === "SELLER") {
+      setActingRole("CUSTOMER");
+    }
+  }, [actingRole, setActingRole]);
 
   const [orderToCancel, setOrderToCancel] = useState<Order | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [bannerMsg, setBannerMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Review Popup State
+  const [reviewTarget, setReviewTarget] = useState<{
+    productId: number;
+    productName: string;
+    existingReview: Review | null;
+  } | null>(null);
+  const [openingReviewForProductId, setOpeningReviewForProductId] = useState<number | null>(null);
+
+  const handleOpenReviewPopup = async (productId: number, productName: string) => {
+    try {
+      setOpeningReviewForProductId(productId);
+      setBannerMsg(null);
+      const summary = await getProductReviewSummary(productId);
+      setReviewTarget({
+        productId,
+        productName,
+        existingReview: summary.myReview || null,
+      });
+    } catch {
+      // Even if summary prefetch fails, still open modal so user can submit
+      setReviewTarget({
+        productId,
+        productName,
+        existingReview: null,
+      });
+    } finally {
+      setOpeningReviewForProductId(null);
+    }
+  };
 
   const handleConfirmCancel = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,7 +125,7 @@ export default function OrderHistoryPage() {
             Order History
           </h1>
           <p className="mt-1 text-xs text-slate-500">
-            Track shipments, review receipts, or cancel eligible orders before dispatch.
+            Track shipments, review receipts, rate delivered products, or cancel eligible orders.
           </p>
         </div>
 
@@ -227,7 +266,7 @@ export default function OrderHistoryPage() {
                     {order.items?.map((item, idx) => (
                       <div
                         key={idx}
-                        className="py-3 first:pt-0 last:pb-0 flex items-center justify-between text-xs"
+                        className="py-3 first:pt-0 last:pb-0 flex flex-wrap items-center justify-between gap-3 text-xs"
                       >
                         <div className="flex items-center gap-3">
                           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 font-bold text-slate-500 text-[10px]">
@@ -246,9 +285,25 @@ export default function OrderHistoryPage() {
                           </div>
                         </div>
 
-                        <span className="font-bold text-slate-900">
-                          ₹{item.subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
-                        </span>
+                        <div className="flex items-center gap-3">
+                          {isDelivered && (
+                            <button
+                              type="button"
+                              disabled={openingReviewForProductId === item.productId}
+                              onClick={() =>
+                                handleOpenReviewPopup(item.productId, item.productName)
+                              }
+                              className="rounded-lg bg-amber-50 px-3 py-1.5 text-[11px] font-bold text-amber-700 border border-amber-200 hover:bg-amber-100 transition cursor-pointer disabled:opacity-50"
+                            >
+                              {openingReviewForProductId === item.productId
+                                ? "Opening..."
+                                : "★ Write a Review"}
+                            </button>
+                          )}
+                          <span className="font-bold text-slate-900">
+                            ₹{item.subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -288,6 +343,18 @@ export default function OrderHistoryPage() {
           </div>
         )}
       </main>
+
+      {/* Review Popup Modal */}
+      {reviewTarget && (
+        <ReviewModal
+          isOpen={true}
+          productId={reviewTarget.productId}
+          productName={reviewTarget.productName}
+          existingReview={reviewTarget.existingReview}
+          onClose={() => setReviewTarget(null)}
+          onSuccess={(msg) => setBannerMsg({ type: "success", text: msg })}
+        />
+      )}
 
       {/* Cancel Order Modal */}
       {orderToCancel && (

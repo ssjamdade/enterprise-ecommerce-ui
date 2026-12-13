@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../../../components/layout/Navbar";
 import Footer from "../../../components/layout/Footer";
-import { useAdminOrders, useUpdateOrderStatus } from "../hooks/useOrders";
+import {
+  useAdminOrders,
+  useUpdateOrderStatus,
+  useConfirmOrderPayment,
+} from "../hooks/useOrders";
 import OrderStatusStepper from "../components/OrderStatusStepper";
 import type { Order, OrderStatus } from "../types/order";
 import {
@@ -36,6 +40,23 @@ export default function AdminOrdersPage() {
 
   const { data: orders = [], isLoading } = useAdminOrders();
   const updateStatusMutation = useUpdateOrderStatus();
+  const confirmPaymentMutation = useConfirmOrderPayment();
+
+  const handleConfirmPayment = async (order: Order) => {
+    try {
+      setBanner(null);
+      await confirmPaymentMutation.mutateAsync(order.id);
+      setBanner({
+        type: "success",
+        text: `Order #${order.id} payment confirmed and status set to CONFIRMED.`,
+      });
+    } catch (err: any) {
+      setBanner({
+        type: "error",
+        text: err.response?.data?.message || `Failed to confirm payment for Order #${order.id}.`,
+      });
+    }
+  };
 
   const handleStatusChange = async (order: Order, nextStatus: OrderStatus) => {
     try {
@@ -297,6 +318,16 @@ export default function AdminOrdersPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {order.status === "PENDING" && order.paymentStatus !== "PAID" && (
+                      <button
+                        type="button"
+                        disabled={confirmPaymentMutation.isPending}
+                        onClick={() => handleConfirmPayment(order)}
+                        className="rounded-xl bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                      >
+                        Confirm Payment (Mark Paid)
+                      </button>
+                    )}
                     {order.status === "CONFIRMED" && order.paymentStatus === "PAID" && (
                       <button
                         type="button"

@@ -48,7 +48,7 @@ export const api = axios.create({
  */
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const { accessToken, refreshToken } = useAuthStore.getState();
+    const { accessToken, refreshToken, actingRole } = useAuthStore.getState();
 
     // If both access token and refresh token are expired, redirect to login immediately
     if (accessToken && isTokenExpired(accessToken)) {
@@ -60,6 +60,7 @@ api.interceptors.request.use(
 
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
+      config.headers["X-Acting-Role"] = actingRole || "CUSTOMER";
     }
 
     return config;

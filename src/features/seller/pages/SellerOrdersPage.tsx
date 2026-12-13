@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "../../../components/layout/Navbar";
 import Footer from "../../../components/layout/Footer";
+import { useAuthStore } from "../../auth/store/authStore";
 import { checkSellerStatus, getMyKyc } from "../api/sellerKycApi";
 import { useSellerOrders, useUpdateOrderStatus } from "../../orders/hooks/useOrders";
 import OrderStatusStepper from "../../orders/components/OrderStatusStepper";
@@ -58,6 +59,9 @@ export default function SellerOrdersPage() {
         ]);
         setIsApproved(approved);
         setKycData(kyc);
+        if (approved) {
+          useAuthStore.getState().setActingRole("SELLER");
+        }
       } finally {
         setCheckingSeller(false);
       }

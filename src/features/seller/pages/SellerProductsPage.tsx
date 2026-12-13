@@ -12,6 +12,7 @@ import {
   setPrimaryProductImage,
 } from "../../products/api/productApi";
 import { getCategories, createCategory } from "../../categories/api/categoryApi";
+import { useAuthStore } from "../../auth/store/authStore";
 import { checkSellerStatus, getMyKyc } from "../api/sellerKycApi";
 import type { Product, CreateProductInput } from "../../products/types/product";
 import type { Category } from "../../categories/types/category";
@@ -118,6 +119,7 @@ export default function SellerProductsPage() {
       }
 
       if (approvedStatus) {
+        useAuthStore.getState().setActingRole("SELLER");
         const prodRes = await getMyProducts(0, 50);
         setProducts(prodRes.content || []);
       }

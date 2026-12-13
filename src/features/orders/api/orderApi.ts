@@ -74,3 +74,13 @@ export const getAdminOrders = async (): Promise<Order[]> => {
   const response = await api.get<ApiResponse<Order[]>>("/admin/orders");
   return response.data.data;
 };
+
+/**
+ * Confirm / mark payment paid for a pending order (admin only, for COD/dev test orders)
+ */
+export const confirmOrderPayment = async (id: number): Promise<Order> => {
+  const response = await api.post<ApiResponse<Order>>(
+    `/admin/orders/${id}/confirm-payment`
+  );
+  return response.data.data;
+};

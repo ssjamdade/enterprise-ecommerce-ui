@@ -4,10 +4,9 @@ import { useAuthStore } from "../../auth/store/authStore";
 import {
   useProductReviews,
   useProductReviewSummary,
-  useCreateReview,
-  useUpdateReview,
   useDeleteReview,
 } from "../hooks/useReviews";
+import ReviewModal from "./ReviewModal";
 import type { Review } from "../types/review";
 import {
   StarIcon,
@@ -21,80 +20,41 @@ import {
 
 interface ProductReviewsSectionProps {
   productId: number;
+  productName?: string;
 }
 
-export default function ProductReviewsSection({ productId }: ProductReviewsSectionProps) {
-  const user = useAuthStore((state) => state.user);
+export default function ProductReviewsSection({
+  productId,
+  productName,
+}: ProductReviewsSectionProps) {
+  const { user, actingRole, setActingRole } = useAuthStore();
+  const isSellerMode = actingRole === "SELLER";
   const isAdmin = Boolean(
     user?.roles && (user.roles.includes("ROLE_ADMIN") || user.roles.includes("ADMIN"))
   );
+  const isAdminMode = isAdmin && actingRole === "ADMIN";
 
   const [page, setPage] = useState(0);
   const { data: summary, isLoading: summaryLoading } = useProductReviewSummary(productId);
   const { data: reviewsPage, isLoading: reviewsLoading } = useProductReviews(productId, page);
 
-  const createReviewMutation = useCreateReview(productId);
-  const updateReviewMutation = useUpdateReview(productId);
   const deleteReviewMutation = useDeleteReview(productId);
 
-  // Form state (used for both creating and editing)
-  const [showForm, setShowForm] = useState(false);
+  // Popup Modal State
+  const [modalOpen, setModalOpen] = useState(false);
   const [editingReview, setEditingReview] = useState<Review | null>(null);
-  const [rating, setRating] = useState(5);
-  const [hoverRating, setHoverRating] = useState<number | null>(null);
-  const [title, setTitle] = useState("");
-  const [comment, setComment] = useState("");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const openCreateForm = () => {
+  const openCreatePopup = () => {
     setEditingReview(null);
-    setRating(5);
-    setTitle("");
-    setComment("");
     setFeedback(null);
-    setShowForm(true);
+    setModalOpen(true);
   };
 
-  const openEditForm = (review: Review) => {
+  const openEditPopup = (review: Review) => {
     setEditingReview(review);
-    setRating(review.rating);
-    setTitle(review.title || "");
-    setComment(review.comment);
     setFeedback(null);
-    setShowForm(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!comment.trim()) {
-      setFeedback({ type: "error", text: "Please write your review comment." });
-      return;
-    }
-
-    try {
-      setFeedback(null);
-      if (editingReview) {
-        await updateReviewMutation.mutateAsync({
-          reviewId: editingReview.id,
-          input: { rating, title: title.trim() || undefined, comment: comment.trim() },
-        });
-        setFeedback({ type: "success", text: "Your review has been updated!" });
-      } else {
-        await createReviewMutation.mutateAsync({
-          rating,
-          title: title.trim() || undefined,
-          comment: comment.trim(),
-        });
-        setFeedback({ type: "success", text: "Thank you! Your verified review has been published." });
-      }
-      setShowForm(false);
-      setEditingReview(null);
-    } catch (err: any) {
-      setFeedback({
-        type: "error",
-        text: err.response?.data?.message || "Failed to save review.",
-      });
-    }
+    setModalOpen(true);
   };
 
   const handleDelete = async (reviewId: number) => {
@@ -105,7 +65,7 @@ export default function ProductReviewsSection({ productId }: ProductReviewsSecti
       await deleteReviewMutation.mutateAsync(reviewId);
       setFeedback({ type: "success", text: "Review deleted successfully." });
       if (editingReview?.id === reviewId) {
-        setShowForm(false);
+        setModalOpen(false);
         setEditingReview(null);
       }
     } catch (err: any) {
@@ -133,13 +93,13 @@ export default function ProductReviewsSection({ productId }: ProductReviewsSecti
           </h2>
         </div>
 
-        {user && summary?.canCurrentUserReview && !showForm && (
+        {user && !isSellerMode && summary?.canCurrentUserReview && (
           <button
             type="button"
-            onClick={openCreateForm}
+            onClick={openCreatePopup}
             className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition cursor-pointer self-start sm:self-auto"
           >
-            + Write a Verified Review
+            ★ Write a Review
           </button>
         )}
       </div>
@@ -236,6 +196,19 @@ export default function ProductReviewsSection({ productId }: ProductReviewsSecti
                     Sign In to Review
                   </Link>
                 </div>
+              ) : isSellerMode ? (
+                <div className="space-y-2.5">
+                  <p className="text-amber-700 font-semibold leading-relaxed">
+                    You are currently in <strong>Seller Mode</strong>. Sellers cannot post, edit, or delete customer reviews.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setActingRole("CUSTOMER")}
+                    className="w-full rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 font-bold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+                  >
+                    Switch to Customer Mode
+                  </button>
+                </div>
               ) : summary?.myReview ? (
                 <div className="space-y-2">
                   <p className="font-semibold text-emerald-700 flex items-center gap-1.5">
@@ -245,7 +218,7 @@ export default function ProductReviewsSection({ productId }: ProductReviewsSecti
                   <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => openEditForm(summary.myReview!)}
+                      onClick={() => openEditPopup(summary.myReview!)}
                       className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 font-bold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
                     >
                       <EditIcon className="w-3.5 h-3.5" />
@@ -262,129 +235,37 @@ export default function ProductReviewsSection({ productId }: ProductReviewsSecti
                   </div>
                 </div>
               ) : summary?.canCurrentUserReview ? (
-                <p className="text-emerald-700 font-semibold">
-                  You have a delivered order for this item and can submit a verified review.
-                </p>
+                <div className="space-y-2.5">
+                  <p className="text-emerald-700 font-semibold">
+                    You have a delivered order for this item and can submit a verified review.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={openCreatePopup}
+                    className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 font-bold text-white hover:bg-indigo-700 transition cursor-pointer"
+                  >
+                    ★ Write a Review
+                  </button>
+                </div>
               ) : (
-                <p className="text-slate-500 leading-relaxed">
-                  Only customers with a <strong>Delivered</strong> order for this product can post a verified review.
-                </p>
+                <div className="space-y-2">
+                  <p className="text-slate-500 leading-relaxed">
+                    Only customers with a <strong>Delivered</strong> order for this product can post a verified review.
+                  </p>
+                  <Link
+                    to="/orders"
+                    className="inline-block font-bold text-indigo-600 hover:text-indigo-800 transition"
+                  >
+                    View My Orders →
+                  </Link>
+                </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Right Column: Review Form + Review Feed */}
+        {/* Right Column: Review Feed */}
         <div className="lg:col-span-8 space-y-6">
-          {showForm && (
-            <form
-              onSubmit={handleSubmit}
-              className="rounded-3xl border border-indigo-200 bg-white p-6 shadow-sm space-y-4 text-xs"
-            >
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-base font-bold text-slate-900">
-                  {editingReview ? "Edit Your Verified Review" : "Write a Verified Review"}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingReview(null);
-                  }}
-                  className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                >
-                  <CloseIcon className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Interactive Star Picker */}
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">
-                  Overall Rating *
-                </label>
-                <div className="flex items-center gap-1.5">
-                  {[1, 2, 3, 4, 5].map((star) => {
-                    const active = (hoverRating ?? rating) >= star;
-                    return (
-                      <button
-                        key={star}
-                        type="button"
-                        onMouseEnter={() => setHoverRating(star)}
-                        onMouseLeave={() => setHoverRating(null)}
-                        onClick={() => setRating(star)}
-                        className="p-1 transition-transform hover:scale-110 cursor-pointer"
-                        title={`${star} Star${star > 1 ? "s" : ""}`}
-                      >
-                        <StarIcon
-                          className={`w-7 h-7 ${
-                            active
-                              ? "fill-amber-400 text-amber-400"
-                              : "fill-slate-200 text-slate-200"
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                  <span className="ml-2 font-bold text-slate-700">{rating} / 5</span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Review Headline (Optional)
-                </label>
-                <input
-                  type="text"
-                  maxLength={150}
-                  placeholder="e.g. Excellent build quality and fast delivery"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Your Review *
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  maxLength={2000}
-                  placeholder="Share what you liked or disliked about this product..."
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 p-2.5 text-sm focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingReview(null);
-                  }}
-                  className="rounded-xl px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={createReviewMutation.isPending || updateReviewMutation.isPending}
-                  className="rounded-xl bg-indigo-600 px-5 py-2 font-bold text-white hover:bg-indigo-700 transition disabled:opacity-50 cursor-pointer"
-                >
-                  {createReviewMutation.isPending || updateReviewMutation.isPending
-                    ? "Submitting..."
-                    : editingReview
-                    ? "Update Review"
-                    : "Publish Review"}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* Reviews List */}
           {reviewsLoading ? (
             <div className="space-y-4">
               {Array.from({ length: 2 }).map((_, i) => (
@@ -446,12 +327,12 @@ export default function ProductReviewsSection({ productId }: ProductReviewsSecti
                           ))}
                         </div>
 
-                        {(isOwnReview || isAdmin) && (
+                        {!isSellerMode && (isOwnReview || isAdminMode) && (
                           <div className="flex items-center gap-1">
                             {isOwnReview && (
                               <button
                                 type="button"
-                                onClick={() => openEditForm(review)}
+                                onClick={() => openEditPopup(review)}
                                 title="Edit review"
                                 className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
                               >
@@ -510,6 +391,19 @@ export default function ProductReviewsSection({ productId }: ProductReviewsSecti
           )}
         </div>
       </div>
+
+      {/* Review Popup Modal */}
+      <ReviewModal
+        isOpen={modalOpen}
+        productId={productId}
+        productName={productName}
+        existingReview={editingReview}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingReview(null);
+        }}
+        onSuccess={(msg) => setFeedback({ type: "success", text: msg })}
+      />
     </section>
   );
 }

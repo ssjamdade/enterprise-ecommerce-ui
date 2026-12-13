@@ -49,7 +49,8 @@ export default function LoginPage() {
       setAuth(
         response.accessToken,
         response.refreshToken,
-        response.user
+        response.user,
+        "CUSTOMER"
       );
 
       const redirectParam = searchParams.get("redirect");

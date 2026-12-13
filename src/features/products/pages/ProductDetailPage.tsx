@@ -385,7 +385,10 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Verified Reviews & Ratings Section */}
-        <ProductReviewsSection productId={product.id} />
+        <ProductReviewsSection
+          productId={product.id}
+          productName={product.name}
+        />
       </main>
 
       <Footer />

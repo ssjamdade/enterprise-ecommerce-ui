@@ -20,9 +20,10 @@ export function useProductReviews(productId: number | undefined, page = 0) {
 
 export function useProductReviewSummary(productId: number | undefined) {
   const userId = useAuthStore((state) => state.user?.id ?? null);
+  const actingRole = useAuthStore((state) => state.actingRole);
 
   return useQuery<ReviewSummary, Error>({
-    queryKey: ["product-review-summary", productId, userId],
+    queryKey: ["product-review-summary", productId, userId, actingRole],
     queryFn: () => getProductReviewSummary(productId!),
     enabled: typeof productId === "number" && !isNaN(productId) && productId > 0,
   });

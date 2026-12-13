@@ -18,7 +18,19 @@ import {
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, refreshToken: storedRefreshToken, clearAuth } = useAuthStore();
+  const {
+    user,
+    actingRole,
+    setActingRole,
+    refreshToken: storedRefreshToken,
+    clearAuth,
+  } = useAuthStore();
+  const isSeller = Boolean(
+    user?.roles && (user.roles.includes("ROLE_SELLER") || user.roles.includes("SELLER"))
+  );
+  const isAdmin = Boolean(
+    user?.roles && (user.roles.includes("ROLE_ADMIN") || user.roles.includes("ADMIN"))
+  );
   const { data: cart } = useCart();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -150,6 +162,52 @@ useEffect(() => {
             )}
           </Link>
 
+          {/* Acting Role Switcher Pill (for users with Seller or Admin capabilities) */}
+          {user && (isSeller || isAdmin) && (
+            <div
+              className="hidden lg:flex items-center rounded-xl border border-slate-200 bg-slate-100/80 p-0.5 text-[11px] font-bold"
+              title="Switch active operating role"
+            >
+              <button
+                type="button"
+                onClick={() => setActingRole("CUSTOMER")}
+                className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                  actingRole === "CUSTOMER"
+                    ? "bg-white text-indigo-700 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                Customer
+              </button>
+              {isSeller && (
+                <button
+                  type="button"
+                  onClick={() => setActingRole("SELLER")}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                    actingRole === "SELLER"
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Seller
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setActingRole("ADMIN")}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                    actingRole === "ADMIN"
+                      ? "bg-slate-900 text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Admin
+                </button>
+              )}
+            </div>
+          )}
+
           {/* User Auth Section */}
         
           {user ? (
@@ -164,6 +222,19 @@ useEffect(() => {
                 <span className="hidden sm:inline font-semibold text-slate-900">
                   {user.firstName}
                 </span>
+                {(isSeller || isAdmin) && (
+                  <span
+                    className={`hidden sm:inline rounded-md px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                      actingRole === "SELLER"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : actingRole === "ADMIN"
+                        ? "bg-amber-50 text-amber-700"
+                        : "bg-indigo-50 text-indigo-700"
+                    }`}
+                  >
+                    {actingRole}
+                  </span>
+                )}
                 <ChevronDownIcon className="w-3.5 h-3.5 text-slate-400" />
               </button>
 
@@ -171,15 +242,59 @@ useEffect(() => {
               {userDropdownOpen && (
                 <>
                 
-                  <div className="absolute right-0 mt-2 w-56 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10 z-50">
+                  <div className="absolute right-0 mt-2 w-60 origin-top-right rounded-2xl border border-slate-200 bg-white p-2 shadow-xl shadow-slate-900/10 z-50">
                     <div className="border-b border-slate-100 px-3 py-2.5">
                       <p className="text-xs font-semibold text-slate-900 truncate">
                         {user.firstName} {user.lastName}
                       </p>
                       <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
-                      <span className="mt-1.5 inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
-                        {user.roles?.[0]?.replace("ROLE_", "") || "USER"}
-                      </span>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                          Acting: {actingRole}
+                        </span>
+                      </div>
+
+                      {(isSeller || isAdmin) && (
+                        <div className="mt-2 flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setActingRole("CUSTOMER")}
+                            className={`flex-1 rounded-md py-1 transition cursor-pointer ${
+                              actingRole === "CUSTOMER"
+                                ? "bg-white text-indigo-700 shadow-xs"
+                                : "text-slate-500"
+                            }`}
+                          >
+                            Customer
+                          </button>
+                          {isSeller && (
+                            <button
+                              type="button"
+                              onClick={() => setActingRole("SELLER")}
+                              className={`flex-1 rounded-md py-1 transition cursor-pointer ${
+                                actingRole === "SELLER"
+                                  ? "bg-emerald-600 text-white shadow-xs"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              Seller
+                            </button>
+                          )}
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => setActingRole("ADMIN")}
+                              className={`flex-1 rounded-md py-1 transition cursor-pointer ${
+                                actingRole === "ADMIN"
+                                  ? "bg-slate-900 text-white shadow-xs"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              Admin
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="py-1">
@@ -193,7 +308,10 @@ useEffect(() => {
                       </Link>
                       <Link
                         to="/orders"
-                        onClick={() => setUserDropdownOpen(false)}
+                        onClick={() => {
+                          setActingRole("CUSTOMER");
+                          setUserDropdownOpen(false);
+                        }}
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <SparklesIcon className="w-3.5 h-3.5 text-indigo-500" />
@@ -201,7 +319,10 @@ useEffect(() => {
                       </Link>
                       <Link
                         to="/cart"
-                        onClick={() => setUserDropdownOpen(false)}
+                        onClick={() => {
+                          setActingRole("CUSTOMER");
+                          setUserDropdownOpen(false);
+                        }}
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <ShoppingBagIcon className="w-3.5 h-3.5 text-slate-400" />
@@ -220,7 +341,10 @@ useEffect(() => {
                       </Link>
                       <Link
                         to="/seller/products"
-                        onClick={() => setUserDropdownOpen(false)}
+                        onClick={() => {
+                          if (isSeller) setActingRole("SELLER");
+                          setUserDropdownOpen(false);
+                        }}
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <BuildingIcon className="w-3.5 h-3.5 text-emerald-500" />
@@ -228,17 +352,23 @@ useEffect(() => {
                       </Link>
                       <Link
                         to="/seller/orders"
-                        onClick={() => setUserDropdownOpen(false)}
+                        onClick={() => {
+                          if (isSeller) setActingRole("SELLER");
+                          setUserDropdownOpen(false);
+                        }}
                         className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <TruckIcon className="w-3.5 h-3.5 text-indigo-500" />
                         <span>Seller Orders</span>
                       </Link>
-                      {user.roles && (user.roles.includes("ROLE_ADMIN") || user.roles.includes("ADMIN")) && (
+                      {isAdmin && (
                         <>
                           <Link
                             to="/admin/kyc"
-                            onClick={() => setUserDropdownOpen(false)}
+                            onClick={() => {
+                              setActingRole("ADMIN");
+                              setUserDropdownOpen(false);
+                            }}
                             className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-amber-700 bg-amber-50/70 hover:bg-amber-100 transition"
                           >
                             <ShieldCheckIcon className="w-3.5 h-3.5 text-amber-600" />
@@ -246,7 +376,10 @@ useEffect(() => {
                           </Link>
                           <Link
                             to="/admin/categories"
-                            onClick={() => setUserDropdownOpen(false)}
+                            onClick={() => {
+                              setActingRole("ADMIN");
+                              setUserDropdownOpen(false);
+                            }}
                             className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 transition"
                           >
                             <SparklesIcon className="w-3.5 h-3.5 text-indigo-600" />
@@ -254,7 +387,10 @@ useEffect(() => {
                           </Link>
                           <Link
                             to="/admin/orders"
-                            onClick={() => setUserDropdownOpen(false)}
+                            onClick={() => {
+                              setActingRole("ADMIN");
+                              setUserDropdownOpen(false);
+                            }}
                             className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-sky-700 bg-sky-50/70 hover:bg-sky-100 transition"
                           >
                             <TruckIcon className="w-3.5 h-3.5 text-sky-600" />

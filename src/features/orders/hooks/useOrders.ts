@@ -8,6 +8,7 @@ import {
   getSellerOrders as getSellerOrdersApi,
   updateOrderStatus as updateOrderStatusApi,
   getAdminOrders as getAdminOrdersApi,
+  confirmOrderPayment as confirmOrderPaymentApi,
 } from "../api/orderApi";
 import { CART_QUERY_KEY } from "../../cart/hooks/useCart";
 import type {
@@ -96,6 +97,20 @@ export function useUpdateOrderStatus() {
   return useMutation({
     mutationFn: ({ id, request }: { id: number; request: UpdateOrderStatusRequest }) =>
       updateOrderStatusApi(id, request),
+    onSuccess: (updatedOrder) => {
+      queryClient.setQueryData(["order", updatedOrder.id], updatedOrder);
+      queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: SELLER_ORDERS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ADMIN_ORDERS_QUERY_KEY });
+    },
+  });
+}
+
+export function useConfirmOrderPayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: number) => confirmOrderPaymentApi(id),
     onSuccess: (updatedOrder) => {
       queryClient.setQueryData(["order", updatedOrder.id], updatedOrder);
       queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });

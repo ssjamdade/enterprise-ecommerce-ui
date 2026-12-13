@@ -68,7 +68,7 @@ export default function AdminLoginPage() {
         return;
       }
 
-      setAuth(response.accessToken, response.refreshToken, user);
+      setAuth(response.accessToken, response.refreshToken, user, "ADMIN");
 
       const redirectParam = searchParams.get("redirect");
       const from = redirectParam || (location.state as any)?.from?.pathname || "/admin/kyc";
