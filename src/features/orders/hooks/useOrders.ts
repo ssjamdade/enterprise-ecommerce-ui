@@ -60,6 +60,14 @@ export function useOrder(id: number | undefined) {
       return getOrderByIdApi(id);
     },
     enabled: typeof id === "number" && !isNaN(id) && id > 0,
+    refetchOnMount: "always",
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data && data.status === "PENDING" && data.paymentStatus === "PENDING") {
+        return 2000;
+      }
+      return false;
+    },
   });
 }
 

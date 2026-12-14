@@ -97,7 +97,7 @@ export default function OrderConfirmationPage() {
           )}
 
           <span
-            className={`mt-6 inline-block rounded-full px-3 py-1 text-xs font-bold ${
+            className={`mt-6 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ${
               isCancelled
                 ? "bg-rose-50 text-rose-700"
                 : isPendingPayment
@@ -105,7 +105,10 @@ export default function OrderConfirmationPage() {
                 : "bg-emerald-50 text-emerald-700"
             }`}
           >
-            Order Status: {order.status}
+            {isPendingPayment && (
+              <span className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
+            )}
+            <span>Order Status: {order.status}</span>
           </span>
 
           <h1 className="mt-2 text-2xl sm:text-3xl font-black text-slate-900">

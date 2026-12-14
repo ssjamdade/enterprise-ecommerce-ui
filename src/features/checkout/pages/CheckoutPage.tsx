@@ -40,6 +40,7 @@ export default function CheckoutPage() {
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [showNewAddressForm, setShowNewAddressForm] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Coupon / Promo Code State
@@ -180,6 +181,7 @@ export default function CheckoutPage() {
         },
         handler: async (response: any) => {
           try {
+            setIsVerifyingPayment(true);
             // Step 5: Verify signature on backend (clears cart on server)
             await verifyPayment({
               razorpayOrderId: response.razorpay_order_id,
@@ -188,12 +190,17 @@ export default function CheckoutPage() {
             });
 
             paymentSucceeded = true;
-            queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });
-            queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ["order", order.id] }),
+              queryClient.refetchQueries({ queryKey: ["order", order.id] }),
+              queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY }),
+              queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY }),
+            ]);
             navigate(`/orders/${order.id}/confirmation`);
           } catch {
             await rollbackPendingOrder("Razorpay payment verification failed");
             setErrorMessage("Payment verification failed. Your cart items have been preserved.");
+            setIsVerifyingPayment(false);
             setIsProcessing(false);
           }
         },
@@ -276,6 +283,26 @@ export default function CheckoutPage() {
     );
   }
 
+  if (isVerifyingPayment) {
+    return (
+      <div className="flex min-h-screen flex-col bg-slate-50">
+        <Navbar />
+        <main className="mx-auto flex w-full max-w-md flex-1 items-center justify-center p-6 text-center">
+          <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-sm w-full">
+            <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
+            <h2 className="mt-5 text-lg font-extrabold text-slate-900">
+              Confirming Your Payment...
+            </h2>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Verifying payment signature and preparing your order receipt. Please wait.
+            </p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
   if (cartItems.length === 0 && !isCartLoading) {
     return (
       <div className="flex min-h-screen flex-col bg-slate-50">
@@ -315,8 +342,14 @@ export default function CheckoutPage() {
         </div>
 
         {errorMessage && (
-          <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">
-            {errorMessage}
+          <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800 flex flex-wrap items-center justify-between gap-2">
+            <span>{errorMessage}</span>
+            <Link
+              to="/cart"
+              className="rounded-lg bg-white border border-rose-200 px-3 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 transition"
+            >
+              View Saved Cart →
+            </Link>
           </div>
         )}
 
