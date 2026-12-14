@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import Navbar from "../../../components/layout/Navbar";
 import Footer from "../../../components/layout/Footer";
 import { useAuthStore } from "../../auth/store/authStore";
-import { useCart } from "../../cart/hooks/useCart";
+import { useCart, CART_QUERY_KEY } from "../../cart/hooks/useCart";
 import { useAddresses, useCreateAddress } from "../../addresses/hooks/useAddresses";
-import { useCreateOrder } from "../../orders/hooks/useOrders";
+import { useCreateOrder, useCancelOrder, ORDERS_QUERY_KEY } from "../../orders/hooks/useOrders";
 import { createPayment, verifyPayment } from "../../payment/api/paymentApi";
 import { useAvailableCoupons, useValidateCoupon } from "../../coupons/hooks/useCoupons";
 import type { CouponValidationResult } from "../../coupons/types/coupon";
@@ -27,12 +28,14 @@ declare global {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
 
   const { data: cart, isLoading: isCartLoading } = useCart();
   const { data: addresses = [], isLoading: isAddressesLoading } = useAddresses();
   const createAddressMutation = useCreateAddress();
   const createOrderMutation = useCreateOrder();
+  const cancelOrderMutation = useCancelOrder();
 
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [showNewAddressForm, setShowNewAddressForm] = useState(false);
@@ -116,15 +119,33 @@ export default function CheckoutPage() {
       return;
     }
 
+    let createdOrderId: number | null = null;
+    let paymentSucceeded = false;
+    let orderRolledBack = false;
+
+    const rollbackPendingOrder = async (reason: string) => {
+      if (!createdOrderId || paymentSucceeded || orderRolledBack) return;
+      orderRolledBack = true;
+      try {
+        await cancelOrderMutation.mutateAsync({
+          id: createdOrderId,
+          request: { reason },
+        });
+      } catch {
+        // Fallback cleanup is handled by OrderCleanupScheduler if needed
+      }
+    };
+
     try {
       setIsProcessing(true);
       setErrorMessage(null);
 
-      // Step 1: Create Order in Spring Boot
+      // Step 1: Create Order in Spring Boot (cart remains intact until payment succeeds)
       const order = await createOrderMutation.mutateAsync({
         addressId: activeAddressId,
         ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
       });
+      createdOrderId = order.id;
 
       // Step 2: Initialize Razorpay Payment Order
       const paymentOrder = await createPayment(order.id);
@@ -135,7 +156,10 @@ export default function CheckoutPage() {
         script.src = "https://checkout.razorpay.com/v1/checkout.js";
         script.async = true;
         document.body.appendChild(script);
-        await new Promise((resolve) => (script.onload = resolve));
+        await new Promise((resolve, reject) => {
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("Failed to load Razorpay Checkout SDK."));
+        });
       }
 
       // Step 4: Open Razorpay Modal
@@ -156,31 +180,50 @@ export default function CheckoutPage() {
         },
         handler: async (response: any) => {
           try {
-            // Step 5: Verify signature on backend
+            // Step 5: Verify signature on backend (clears cart on server)
             await verifyPayment({
               razorpayOrderId: response.razorpay_order_id,
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
             });
 
+            paymentSucceeded = true;
+            queryClient.invalidateQueries({ queryKey: CART_QUERY_KEY });
+            queryClient.invalidateQueries({ queryKey: ORDERS_QUERY_KEY });
             navigate(`/orders/${order.id}/confirmation`);
           } catch {
-            setErrorMessage("Payment verification failed. Please contact support.");
+            await rollbackPendingOrder("Razorpay payment verification failed");
+            setErrorMessage("Payment verification failed. Your cart items have been preserved.");
+            setIsProcessing(false);
           }
         },
         modal: {
-          ondismiss: () => {
+          ondismiss: async () => {
+            await rollbackPendingOrder("Payment modal closed before completion");
             setIsProcessing(false);
           },
         },
       };
 
       const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", async (resp: any) => {
+        await rollbackPendingOrder(
+          resp?.error?.description || "Razorpay payment failed"
+        );
+        setErrorMessage(
+          resp?.error?.description
+            ? `Payment failed: ${resp.error.description}. Your cart items are still saved.`
+            : "Payment failed. Your cart items are still saved."
+        );
+        setIsProcessing(false);
+      });
       rzp.open();
     } catch (err: any) {
+      await rollbackPendingOrder("Razorpay payment initialization failed");
       setErrorMessage(
         err.response?.data?.message ||
-          "Unable to initialize payment. You can also use the Developer Test Confirmation below."
+          err.message ||
+          "Unable to initialize payment. Your cart items are still saved—you can retry or use Developer Test Confirmation below."
       );
       setIsProcessing(false);
     }
