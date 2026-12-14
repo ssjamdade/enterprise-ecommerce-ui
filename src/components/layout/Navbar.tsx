@@ -396,6 +396,17 @@ useEffect(() => {
                             <TruckIcon className="w-3.5 h-3.5 text-sky-600" />
                             <span>Platform Orders</span>
                           </Link>
+                          <Link
+                            to="/admin/coupons"
+                            onClick={() => {
+                              setActingRole("ADMIN");
+                              setUserDropdownOpen(false);
+                            }}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100 transition"
+                          >
+                            <SparklesIcon className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Manage Coupons</span>
+                          </Link>
                         </>
                       )}
                     </div>

@@ -7,11 +7,16 @@ import { useCart } from "../../cart/hooks/useCart";
 import { useAddresses, useCreateAddress } from "../../addresses/hooks/useAddresses";
 import { useCreateOrder } from "../../orders/hooks/useOrders";
 import { createPayment, verifyPayment } from "../../payment/api/paymentApi";
+import { useAvailableCoupons, useValidateCoupon } from "../../coupons/hooks/useCoupons";
+import type { CouponValidationResult } from "../../coupons/types/coupon";
 import type { CreateAddressRequest, AddressType } from "../../addresses/types/address";
 import {
   ShieldCheckIcon,
   ShoppingBagIcon,
   ArrowRightIcon,
+  SparklesIcon,
+  CheckIcon,
+  CloseIcon,
 } from "../../../components/common/Icons";
 
 declare global {
@@ -34,6 +39,13 @@ export default function CheckoutPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Coupon / Promo Code State
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const { data: availableCoupons = [] } = useAvailableCoupons();
+  const validateCouponMutation = useValidateCoupon();
+
   // New Address Form State
   const [addressForm, setAddressForm] = useState<CreateAddressRequest>({
     fullName: user ? `${user.firstName} ${user.lastName || ""}`.trim() : "",
@@ -49,6 +61,35 @@ export default function CheckoutPage() {
 
   const cartItems = cart?.items || [];
   const totalAmount = cart?.totalAmount || 0;
+  const discountAmount = appliedCoupon ? appliedCoupon.discountAmount : 0;
+  const finalTotal = Math.max(0, totalAmount - discountAmount);
+
+  const handleApplyCoupon = async (codeToApply?: string) => {
+    const code = (codeToApply ?? couponInput).trim().toUpperCase();
+    if (!code) {
+      setCouponError("Please enter a promo code.");
+      return;
+    }
+
+    try {
+      setCouponError(null);
+      const result = await validateCouponMutation.mutateAsync({
+        code,
+        orderAmount: totalAmount,
+      });
+      setAppliedCoupon(result);
+      setCouponInput(result.code);
+    } catch (err: any) {
+      setAppliedCoupon(null);
+      setCouponError(err.response?.data?.message || "Invalid or ineligible promo code.");
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError(null);
+  };
 
   // Set default selected address
   const activeAddressId =
@@ -82,6 +123,7 @@ export default function CheckoutPage() {
       // Step 1: Create Order in Spring Boot
       const order = await createOrderMutation.mutateAsync({
         addressId: activeAddressId,
+        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
       });
 
       // Step 2: Initialize Razorpay Payment Order
@@ -157,6 +199,7 @@ export default function CheckoutPage() {
       // 1. Create order
       const order = await createOrderMutation.mutateAsync({
         addressId: activeAddressId,
+        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
       });
 
       // 2. Redirect straight to order confirmation
@@ -481,6 +524,90 @@ export default function CheckoutPage() {
                 ))}
               </div>
 
+              {/* Promo Code / Coupon Box */}
+              <div className="border-t border-slate-100 pt-4 space-y-2.5 text-xs">
+                <label className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-slate-500 text-[11px]">
+                  <SparklesIcon className="w-3.5 h-3.5 text-indigo-500" />
+                  <span>Promo Code</span>
+                </label>
+
+                {appliedCoupon ? (
+                  <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <CheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <div>
+                        <span className="font-mono font-black text-emerald-800">
+                          {appliedCoupon.code}
+                        </span>
+                        <p className="text-[11px] text-emerald-700">
+                          Saved ₹{appliedCoupon.discountAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    >
+                      <CloseIcon className="w-3 h-3" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      placeholder="Enter promo code (e.g. SAVE15)"
+                      value={couponInput}
+                      onChange={(e) => {
+                        setCouponInput(e.target.value.toUpperCase());
+                        if (couponError) setCouponError(null);
+                      }}
+                      className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-mono uppercase focus:border-indigo-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={validateCouponMutation.isPending || !couponInput.trim()}
+                      onClick={() => handleApplyCoupon()}
+                      className="rounded-xl bg-slate-900 px-4 py-2 font-bold text-white hover:bg-indigo-600 transition disabled:opacity-40 cursor-pointer"
+                    >
+                      {validateCouponMutation.isPending ? "..." : "Apply"}
+                    </button>
+                  </div>
+                )}
+
+                {couponError && (
+                  <p className="text-[11px] font-semibold text-rose-600">{couponError}</p>
+                )}
+
+                {!appliedCoupon && availableCoupons.length > 0 && (
+                  <div className="pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                      Available Offers (click to apply):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {availableCoupons.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setCouponInput(c.code);
+                            handleApplyCoupon(c.code);
+                          }}
+                          className="rounded-lg border border-dashed border-indigo-300 bg-indigo-50/70 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+                          title={c.description || `Min order ₹${c.minOrderAmount}`}
+                        >
+                          {c.code}{" "}
+                          <span className="font-normal text-indigo-600">
+                            ({c.discountType === "PERCENTAGE" ? `${c.discountValue}%` : `₹${c.discountValue}`} off)
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               <div className="space-y-2 border-t border-slate-100 pt-4 text-xs">
                 <div className="flex justify-between text-slate-600">
                   <span>Subtotal</span>
@@ -488,6 +615,14 @@ export default function CheckoutPage() {
                     ₹{totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                   </span>
                 </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>Promo Discount ({appliedCoupon?.code})</span>
+                    <span>
+                      −₹{discountAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-slate-600">
                   <span>Shipping</span>
                   <span className="font-semibold text-emerald-600">FREE</span>
@@ -497,7 +632,7 @@ export default function CheckoutPage() {
               <div className="border-t border-slate-100 pt-4 flex justify-between items-baseline">
                 <span className="text-sm font-bold text-slate-900">Grand Total</span>
                 <span className="text-2xl font-black text-slate-900">
-                  ₹{totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  ₹{finalTotal.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </span>
               </div>
 
@@ -514,7 +649,7 @@ export default function CheckoutPage() {
                   </>
                 ) : (
                   <>
-                    <span>Pay with Razorpay (₹{totalAmount.toLocaleString("en-IN")})</span>
+                    <span>Pay with Razorpay (₹{finalTotal.toLocaleString("en-IN")})</span>
                     <ArrowRightIcon className="w-4 h-4" />
                   </>
                 )}

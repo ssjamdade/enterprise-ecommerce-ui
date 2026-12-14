@@ -20,6 +20,9 @@ export interface OrderItem {
 export interface Order {
   id: number;
   userId: number;
+  subtotalAmount?: number;
+  discountAmount?: number;
+  couponCode?: string;
   totalAmount: number;
   status: OrderStatus;
   paymentStatus: PaymentStatus;
@@ -42,6 +45,7 @@ export interface Order {
 
 export interface CreateOrderRequest {
   addressId: number;
+  couponCode?: string;
 }
 
 export interface CancelOrderRequest {

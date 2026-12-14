@@ -15,6 +15,7 @@ import SellerOrdersPage from "../features/seller/pages/SellerOrdersPage";
 import AdminKycReviewPage from "../features/seller/pages/AdminKycReviewPage";
 import AdminCategoriesPage from "../features/categories/pages/AdminCategoriesPage";
 import AdminOrdersPage from "../features/orders/pages/AdminOrdersPage";
+import AdminCouponsPage from "../features/coupons/pages/AdminCouponsPage";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./AdminRoute";
 import { useSessionWatcher } from "../features/auth/hooks/useSessionWatcher";
@@ -112,6 +113,14 @@ export default function AppRoutes() {
           element={
             <AdminRoute>
               <AdminOrdersPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/coupons"
+          element={
+            <AdminRoute>
+              <AdminCouponsPage />
             </AdminRoute>
           }
         />

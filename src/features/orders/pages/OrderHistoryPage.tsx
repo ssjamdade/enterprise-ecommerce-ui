@@ -206,6 +206,11 @@ export default function OrderHistoryPage() {
                         <span className="font-extrabold text-slate-900">
                           ₹{order.totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </span>
+                        {order.discountAmount && order.discountAmount > 0 && (
+                          <span className="ml-1.5 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                            Saved ₹{order.discountAmount.toLocaleString("en-IN")} ({order.couponCode})
+                          </span>
+                        )}
                       </div>
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">

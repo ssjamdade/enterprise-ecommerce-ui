@@ -164,9 +164,23 @@ export default function OrderConfirmationPage() {
                   {order.paymentStatus}
                 </span>
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Total Amount: <strong>₹{order.totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong>
-              </p>
+              {order.discountAmount && order.discountAmount > 0 ? (
+                <div className="mt-1 space-y-0.5 text-xs text-slate-500">
+                  <p>
+                    Subtotal: ₹{(order.subtotalAmount ?? order.totalAmount + order.discountAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-emerald-600 font-semibold">
+                    Promo ({order.couponCode}): −₹{order.discountAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                  </p>
+                  <p>
+                    Total Amount: <strong className="text-slate-900">₹{order.totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong>
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-1 text-xs text-slate-500">
+                  Total Amount: <strong>₹{order.totalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</strong>
+                </p>
+              )}
               <div className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
                 <TruckIcon className="w-3.5 h-3.5 text-indigo-600" />
                 <span>
