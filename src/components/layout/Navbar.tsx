@@ -361,6 +361,21 @@ useEffect(() => {
                         <TruckIcon className="w-3.5 h-3.5 text-indigo-500" />
                         <span>Seller Orders</span>
                       </Link>
+                      <Link
+                        to="/seller/analytics"
+                        onClick={() => {
+                          if (isSeller) setActingRole("SELLER");
+                          setUserDropdownOpen(false);
+                        }}
+                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <svg className="w-3.5 h-3.5 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <line x1="18" y1="20" x2="18" y2="10" />
+                          <line x1="12" y1="20" x2="12" y2="4" />
+                          <line x1="6" y1="20" x2="6" y2="14" />
+                        </svg>
+                        <span>Seller Analytics</span>
+                      </Link>
                       {isAdmin && (
                         <>
                           <Link
@@ -406,6 +421,21 @@ useEffect(() => {
                           >
                             <SparklesIcon className="w-3.5 h-3.5 text-emerald-600" />
                             <span>Manage Coupons</span>
+                          </Link>
+                          <Link
+                            to="/admin/analytics"
+                            onClick={() => {
+                              setActingRole("ADMIN");
+                              setUserDropdownOpen(false);
+                            }}
+                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 transition"
+                          >
+                            <svg className="w-3.5 h-3.5 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <line x1="18" y1="20" x2="18" y2="10" />
+                              <line x1="12" y1="20" x2="12" y2="4" />
+                              <line x1="6" y1="20" x2="6" y2="14" />
+                            </svg>
+                            <span>Platform Analytics</span>
                           </Link>
                         </>
                       )}

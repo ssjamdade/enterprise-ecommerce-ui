@@ -113,3 +113,17 @@ export const deleteProductImage = async (imageId: number): Promise<void> => {
 export const setPrimaryProductImage = async (imageId: number): Promise<void> => {
   await api.patch<ApiResponse<void>>(`/products/images/${imageId}/primary`);
 };
+
+/**
+ * Quick-update stock quantity for a product
+ */
+export const updateProductStock = async (
+  productId: number,
+  quantity: number
+): Promise<Product> => {
+  const response = await api.patch<ApiResponse<Product>>(
+    `/products/${productId}/stock`,
+    { quantity }
+  );
+  return response.data.data;
+};

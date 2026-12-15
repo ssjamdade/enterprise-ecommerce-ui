@@ -16,6 +16,8 @@ import AdminKycReviewPage from "../features/seller/pages/AdminKycReviewPage";
 import AdminCategoriesPage from "../features/categories/pages/AdminCategoriesPage";
 import AdminOrdersPage from "../features/orders/pages/AdminOrdersPage";
 import AdminCouponsPage from "../features/coupons/pages/AdminCouponsPage";
+import SellerAnalyticsPage from "../features/analytics/pages/SellerAnalyticsPage";
+import AdminAnalyticsPage from "../features/analytics/pages/AdminAnalyticsPage";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./AdminRoute";
 import { useSessionWatcher } from "../features/auth/hooks/useSessionWatcher";
@@ -90,6 +92,14 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/seller/analytics"
+          element={
+            <ProtectedRoute>
+              <SellerAnalyticsPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Admin Compliance & KYC Review Routes */}
         <Route
@@ -121,6 +131,14 @@ export default function AppRoutes() {
           element={
             <AdminRoute>
               <AdminCouponsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/analytics"
+          element={
+            <AdminRoute>
+              <AdminAnalyticsPage />
             </AdminRoute>
           }
         />
