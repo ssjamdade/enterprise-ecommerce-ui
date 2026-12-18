@@ -18,6 +18,7 @@ import AdminOrdersPage from "../features/orders/pages/AdminOrdersPage";
 import AdminCouponsPage from "../features/coupons/pages/AdminCouponsPage";
 import SellerAnalyticsPage from "../features/analytics/pages/SellerAnalyticsPage";
 import AdminAnalyticsPage from "../features/analytics/pages/AdminAnalyticsPage";
+import AdminNotificationsPage from "../features/notifications/pages/AdminNotificationsPage";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminRoute from "./AdminRoute";
 import { useSessionWatcher } from "../features/auth/hooks/useSessionWatcher";
@@ -139,6 +140,14 @@ export default function AppRoutes() {
           element={
             <AdminRoute>
               <AdminAnalyticsPage />
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/notifications"
+          element={
+            <AdminRoute>
+              <AdminNotificationsPage />
             </AdminRoute>
           }
         />
